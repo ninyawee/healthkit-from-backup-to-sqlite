@@ -1,7 +1,8 @@
 # healthkit-from-backup-to-sqlite
 
-Turn the **raw HealthKit database from an iPhone backup** into a clean, queryable SQLite file
-you can browse with [Datasette](https://datasette.io/).
+> Turn the **raw HealthKit database from an iPhone backup** into a clean, queryable
+> SQLite file you can browse with [Datasette](https://datasette.io/) — no slow
+> on-device "Export All Health Data" step required.
 
 This is the missing companion to Simon Willison's
 [`healthkit-to-sqlite`](https://github.com/dogsheep/healthkit-to-sqlite): that tool ingests the
@@ -9,6 +10,13 @@ Health app's `export.zip` (the "Export All Health Data" file). **This one reads 
 `healthdb_secure.sqlite` directly** — the store Apple keeps on the device and syncs via iCloud —
 which you get from an iPhone backup. The raw store is richer and avoids the slow, sometimes-failing
 on-device XML export entirely.
+
+| | `healthkit-to-sqlite` | **this tool** |
+|---|---|---|
+| Input | Health app `export.zip` | raw `healthdb_secure.sqlite` from a backup |
+| Get the input | on-device export (slow, can fail/time out) | extract once from an encrypted backup |
+| Fidelity | re-serialized XML | the original store Apple actually keeps |
+| Output | SQLite for Datasette | SQLite for Datasette |
 
 ```
 iPhone backup ──> healthdb_secure.sqlite ──[this tool]──> health.db ──> datasette
@@ -60,6 +68,48 @@ Then explore:
 ```bash
 uvx datasette health.db
 ```
+
+## What you get
+
+The importer prints a summary as it builds (≈4 s for ~10 years of data). Illustrative run:
+
+```
+built health.db  (220 MB)
+
+row counts:
+  quantity_samples   1,300,000
+  category_samples      28,000
+  workouts                 420
+
+date range: ('2016-09-13 21:21:48', '2026-06-12 03:59:14')
+
+top quantity types:
+  ActiveEnergyBurned             460,000
+  HeartRate                      220,000
+  BasalEnergyBurned              170,000
+  StepCount                      148,000
+  DistanceWalkingRunning         138,000
+```
+
+…and then the readable, query-ready database. For example, a year-over-year resting heart
+rate trend is one line of SQL:
+
+```sql
+SELECT strftime('%Y', start_utc) AS yr,
+       round(avg(value)) AS resting_bpm
+FROM quantity_samples
+WHERE type = 'RestingHeartRate'
+GROUP BY yr;
+```
+
+```
+yr    resting_bpm
+2019  68
+2020  71
+...   ...
+```
+
+No enum decoding, no Apple-epoch math, no unit juggling — that's all done.
 
 ## Schema
 
