@@ -1,0 +1,8 @@
+# Health data — never commit (the raw store is source of truth, the lens is regenerable)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+healthdb_secure.sqlite
+health.db
+__pycache__/
